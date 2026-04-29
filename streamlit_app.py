@@ -1,52 +1,54 @@
 # Import python packages
 import streamlit as st
-from snowflake.snowpark.context import get_active_session
 from snowflake.snowpark.functions import col
 
-# Write directly to the app
-st.title(f"Customize Your Smoothie!:cup_with_straw: {st.__version__}")
+# Title
+st.title(f"Customize Your Smoothie! 🥤 {st.__version__}")
 
+# Input
 name_on_order = st.text_input('Name on smoothie:')
 st.write('The name on your smoothie will be:', name_on_order)
 
-session = get_active_session()
+# Snowflake connection
+cnx = st.connection("snowflake")
+session = cnx.session()
 
+# Load fruits
 my_dataframe = session.table("smoothies.public.fruit_options").select(col('Fruit_Name'))
-
-# Convert dataframe to list (required for multiselect)
 fruit_list = [row["FRUIT_NAME"] for row in my_dataframe.collect()]
 
-#st.dataframe(data=my_dataframe, use_container_width=True)
-
+# Multiselect with limit
 ingredients_list = st.multiselect(
     'choose up to 5 ingredients:',
-    fruit_list
+    fruit_list,
+    max_selections=5
 )
 
+# Show selections
 if ingredients_list:
     st.write(ingredients_list)
-    st.text(ingredients_list)
 
-    ingredients_string = ''
+# Submit button (OUTSIDE condition)
+time_to_insert = st.button('Submit Order')
 
-    for fruit_chosen in ingredients_list:
-        ingredients_string += fruit_chosen + ' '
+if time_to_insert:
 
-    #st.write(ingredients_string)
+    if not name_on_order:
+        st.warning("⚠️ Please enter your name")
 
-    my_insert_stmt = """ insert into smoothies.public.orders(ingredients, name_on_order)
-                values ('""" + ingredients_string + """','""" + name_on_order + """')"""
+    elif not ingredients_list:
+        st.warning("⚠️ Please select at least one ingredient")
 
-    # FIX: corrected variable name
-    st.write(my_insert_stmt)
+    else:
+        # Clean string creation
+        ingredients_string = ', '.join(ingredients_list)
 
-    # 🔁 REPLACED st.stop() WITH pass
-    pass
+        # ✅ SAFE SQL (no string concat)
+        insert_sql = """
+            INSERT INTO smoothies.public.orders (ingredients, name_on_order)
+            VALUES (?, ?)
+        """
 
-    #st.write(my_insert_stmt)
+        session.sql(insert_sql, params=[ingredients_string, name_on_order]).collect()
 
-    time_to_insert = st.button('submit Order')
-
-    if time_to_insert:
-        session.sql(my_insert_stmt).collect()
-        st.success('Your Smoothie is ordered!', icon="✅")
+        st.success('✅ Your Smoothie is ordered!')
