@@ -48,6 +48,9 @@ if time_to_insert:
             INSERT INTO smoothies.public.orders (ingredients, name_on_order)
             VALUES (?, ?)
         """
+    import requests  
+smoothiefroot_response = requests.get("[https://my.smoothiefroot.com/api/fruit/watermelon](https://my.smoothiefroot.com/api/fruit/watermelon)")  
+st.text(smoothiefroot_response)
 
         session.sql(insert_sql, params=[ingredients_string, name_on_order]).collect()
 
